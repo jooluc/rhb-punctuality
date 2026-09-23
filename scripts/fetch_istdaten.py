@@ -220,6 +220,11 @@ def main():
 
     to_supabase(df_final, supabase)
 
+    # Cache aktualisieren
+    print("Cache wird aktualisiert...")
+    supabase.rpc("refresh_rhb_kpis_cache").execute()
+    print("  ✓ Cache aktualisiert")
+
     puenktlichkeit = df_final["PUENKTLICH"].mean() * 100
     print(f"\n  ┌─ Kennzahlen {btag} ─────────────┐")
     print(f"  │  Pünktlichkeit (≤3 Min):  {puenktlichkeit:>6.1f}%       │")
