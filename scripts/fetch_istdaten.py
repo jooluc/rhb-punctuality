@@ -18,6 +18,7 @@ Umgebungsvariablen (.env):
 import os
 import io
 import gzip
+import time
 import requests
 import pandas as pd
 from datetime import date
@@ -48,6 +49,20 @@ OUTPUT_DIR = Path("data/raw")
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
 HEADERS = {"Authorization": API_KEY}
+
+
+def with_retry(fn, label: str, attempts: int = 3, wait: int = 20):
+    """Führt fn aus und wiederholt bei Fehlern (z. B. Timeout, 429, 5xx)."""
+    for attempt in range(1, attempts + 1):
+        try:
+            return fn()
+        except Exception as e:
+            if attempt == attempts:
+                print(f"    ✗ {label} nach {attempts} Versuchen fehlgeschlagen: {e}")
+                raise
+            print(f"    ⚠ {label} Versuch {attempt}/{attempts} fehlgeschlagen: {e}")
+            print(f"      Neuer Versuch in {wait * attempt}s...")
+            time.sleep(wait * attempt)
 
 
 # ── Schritt 1: Download-URL via CKAN-API ermitteln ───────────────────────────
@@ -206,8 +221,8 @@ def main():
 
     supabase: Client = create_client(SUPABASE_URL, SUPABASE_KEY)
 
-    download_url = get_latest_download_url()
-    df_raw       = download_and_read_csv(download_url)
+    download_url = with_retry(get_latest_download_url, "CKAN-Metadaten")
+    df_raw       = with_retry(lambda: download_and_read_csv(download_url), "Download")
     df_final     = filter_and_transform(df_raw)
 
     try:
@@ -222,7 +237,8 @@ def main():
 
     # Cache aktualisieren
     print("Cache wird aktualisiert...")
-    supabase.rpc("refresh_rhb_kpis_cache").execute()
+    with_retry(lambda: supabase.rpc("refresh_rhb_kpis_cache").execute(),
+               "Cache-Refresh", attempts=4, wait=30)
     print("  ✓ Cache aktualisiert")
 
     puenktlichkeit = df_final["PUENKTLICH"].mean() * 100

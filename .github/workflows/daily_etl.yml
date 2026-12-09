@@ -2,19 +2,27 @@ name: Daily RhB ETL
 
 on:
   schedule:
-    - cron: '0 6 * * *'  # Täglich um 06:00 UTC (08:00 Schweizer Zeit)
+    # Täglich um 05:17 UTC (06:17 / 07:17 Schweizer Zeit).
+    # Nicht zur vollen Stunde: da staut GitHub die geplanten Läufe am stärksten.
+    # Die Vortagesdatei ist ab ca. 03:15 UTC verfügbar.
+    - cron: '17 5 * * *'
   workflow_dispatch:       # Manuell auslösbar über GitHub UI
+
+concurrency:
+  group: daily-etl
+  cancel-in-progress: false
 
 jobs:
   etl:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     steps:
       - name: Checkout Repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Python Setup
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: '3.11'
           cache: 'pip'
@@ -24,6 +32,7 @@ jobs:
 
       - name: ETL ausführen
         env:
+          PYTHONUNBUFFERED: '1'
           OPENTRANSPORT_API_KEY: ${{ secrets.OPENTRANSPORT_API_KEY }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
