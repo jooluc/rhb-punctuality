@@ -239,6 +239,8 @@ def main():
     print("Cache wird aktualisiert...")
     with_retry(lambda: supabase.rpc("refresh_rhb_kpis_cache").execute(),
                "Cache-Refresh", attempts=4, wait=30)
+    with_retry(lambda: supabase.rpc("refresh_rhb_monat_cache").execute(),
+               "Monats-Cache-Refresh", attempts=4, wait=30)
     print("  ✓ Cache aktualisiert")
 
     puenktlichkeit = df_final["PUENKTLICH"].mean() * 100
